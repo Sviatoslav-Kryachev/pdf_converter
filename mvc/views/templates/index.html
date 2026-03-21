@@ -1,0 +1,81 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Конвертер</title>
+    <link rel="stylesheet" href="/static/global/css/main.css">
+</head>
+<body>
+    <div id="app" class="app-container">
+        <div id="header-container"></div>
+        <main class="main-content">
+            <div id="upload-form-container"></div>
+            <div id="progress-tracker-container"></div>
+            <div id="results-container"></div>
+            <div id="history-container"></div>
+        </main>
+    </div>
+
+    <script>
+        // Загрузка приложения
+        (function() {
+            console.log('Загрузка PDF конвертера...');
+            
+            const components = ['Header', 'UploadForm', 'ProgressTracker', 'Results', 'History'];
+            window.app = { components: {} };
+            let loadedCount = 0;
+            
+            function loadComponent(name, containerId) {
+                console.log('Загрузка:', name);
+                
+                // Загружаем HTML
+                fetch('/component/' + name + '/html')
+                    .then(function(res) { return res.text(); })
+                    .then(function(html) {
+                        document.getElementById(containerId).innerHTML = html;
+                        
+                        // Загружаем CSS
+                        return fetch('/component/' + name + '/css');
+                    })
+                    .then(function(res) { return res.text(); })
+                    .then(function(css) {
+                        var style = document.createElement('style');
+                        style.textContent = css;
+                        document.head.appendChild(style);
+                        
+                        // Загружаем JS
+                        return import('/component/' + name + '/js');
+                    })
+                    .then(function(module) {
+                        if (module.default) {
+                            var instance = new module.default(containerId);
+                            window.app.components[name] = instance;
+                            if (instance.init) {
+                                return instance.init();
+                            }
+                        }
+                    })
+                    .then(function() {
+                        loadedCount++;
+                        console.log(name + ' ✅ загружен');
+                        
+                        if (loadedCount === components.length) {
+                            console.log('🎉 Все компоненты загружены!');
+                        }
+                    })
+                    .catch(function(error) {
+                        console.error('Ошибка загрузки ' + name + ':', error);
+                    });
+            }
+            
+            // Загружаем все компоненты
+            loadComponent('Header', 'header-container');
+            loadComponent('UploadForm', 'upload-form-container');
+            loadComponent('ProgressTracker', 'progress-tracker-container');
+            loadComponent('Results', 'results-container');
+            loadComponent('History', 'history-container');
+        })();
+    </script>
+</body>
+</html>

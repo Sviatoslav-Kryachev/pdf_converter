@@ -1,0 +1,61 @@
+﻿<div class="component-progress-tracker" id="progressTracker" style="display: none;">
+    <h2>Статус конвертации</h2>
+    
+    <div class="progress-container">
+        <div class="progress-steps">
+            <div class="step" data-step="upload">
+                <div class="step-icon">📤</div>
+                <div class="step-label">Загрузка</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step" data-step="extract">
+                <div class="step-icon">📖</div>
+                <div class="step-label">Извлечение</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step" data-step="convert">
+                <div class="step-icon">🔄</div>
+                <div class="step-label">Конвертация</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step" data-step="complete">
+                <div class="step-icon">✅</div>
+                <div class="step-label">Завершение</div>
+            </div>
+        </div>
+        
+        <div class="progress-bar-wrapper">
+            <div class="progress-bar" id="progressBar">
+                <span class="progress-text">0%</span>
+            </div>
+        </div>
+    </div>
+    
+    <div id="statusMessage" class="status-message">
+        <div class="status-icon">⏳</div>
+        <div class="status-text">Ожидание начала...</div>
+    </div>
+    
+    <div class="processing-details" id="processingDetails">
+        <div class="detail-item">
+            <span class="detail-label">Файл:</span>
+            <span class="detail-value" id="currentFile">-</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Размер:</span>
+            <span class="detail-value" id="fileSize">-</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Страницы:</span>
+            <span class="detail-value" id="pageInfo">-</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Время:</span>
+            <span class="detail-value" id="processingTime">-</span>
+        </div>
+    </div>
+    
+    <div class="spinner-container" id="spinnerContainer">
+        <div class="spinner"></div>
+    </div>
+</div>

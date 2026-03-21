@@ -1,0 +1,46 @@
+<div class="component-upload-form">
+    <h2>Загрузка PDF</h2>
+    <form id="uploadForm" enctype="multipart/form-data">
+        <div class="form-group">
+            <label for="pdfFile">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 4V20M20 12H4" stroke="currentColor" stroke-width="2"/>
+                </svg>
+                Выберите PDF файл
+            </label>
+            <div class="file-input-wrapper">
+                <input type="file" id="pdfFile" name="pdf_file" accept=".pdf" required>
+                <div class="file-name-display" id="fileNameDisplay">Файл не выбран</div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Форматы для конвертации:</label>
+            <div class="checkbox-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="output_formats" value="docx" checked>
+                    <span class="checkbox-custom"></span>
+                    DOCX (Microsoft Word)
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="output_formats" value="txt" checked>
+                    <span class="checkbox-custom"></span>
+                    TXT (Текстовый файл)
+                </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="headerText">Текст хедера:</label>
+            <input type="text" id="headerText" name="header_text"
+                   placeholder="Введите текст для хедера"
+                   value="Конвертированный документ"
+                   maxlength="200">
+            <div class="input-hint">Максимум 200 символов</div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="submitBtn">
+            <span class="btn-text">🚀 Начать конвертацию</span>
+        </button>
+    </form>
+</div>
