@@ -78,8 +78,48 @@
             const elapsed = Math.floor((Date.now() - this.startTime) / 1000);
             processingTimeSpan.textContent = elapsed + ' сек';
         }
+
+        this.updateOcrDiagnostics(data.ocr_diagnostics);
         
         this.updateSteps(data.progress);
+    }
+
+    updateOcrDiagnostics(diagnostics) {
+        const diagnosticsBox = document.getElementById('ocrDiagnostics');
+        if (!diagnosticsBox || !diagnostics) {
+            return;
+        }
+
+        diagnosticsBox.style.display = 'block';
+
+        const tesseractCmd = document.getElementById('ocrTesseractCmd');
+        const tessdataPrefix = document.getElementById('ocrTessdataPrefix');
+        const languages = document.getElementById('ocrLanguages');
+        const errorRow = document.getElementById('ocrDiagnosticsErrorRow');
+        const errorValue = document.getElementById('ocrDiagnosticsError');
+
+        if (tesseractCmd) {
+            tesseractCmd.textContent = diagnostics.tesseract_cmd || '-';
+        }
+
+        if (tessdataPrefix) {
+            tessdataPrefix.textContent = diagnostics.tessdata_prefix || '-';
+        }
+
+        if (languages) {
+            const list = diagnostics.available_languages || [];
+            languages.textContent = list.length ? list.join(', ') : '-';
+        }
+
+        if (errorRow && errorValue) {
+            if (diagnostics.error) {
+                errorRow.style.display = 'flex';
+                errorValue.textContent = diagnostics.error;
+            } else {
+                errorRow.style.display = 'none';
+                errorValue.textContent = '-';
+            }
+        }
     }
     
     updateSteps(progress) {

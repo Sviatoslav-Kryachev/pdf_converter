@@ -6,7 +6,13 @@
     <title>PDF Конвертер</title>
     <link rel="stylesheet" href="/static/global/css/main.css">
 </head>
-<body>
+<body class="app-loading">
+    <div id="boot-loader" class="boot-loader" aria-hidden="true">
+        <div class="boot-loader__panel">
+            <div class="boot-loader__spinner"></div>
+            <div class="boot-loader__text">Загрузка интерфейса...</div>
+        </div>
+    </div>
     <div id="app" class="app-container">
         <div id="header-container"></div>
         <main class="main-content">
@@ -25,29 +31,31 @@
             const components = ['Header', 'UploadForm', 'ProgressTracker', 'Results', 'History'];
             window.app = { components: {} };
             let loadedCount = 0;
+            const loadedStyles = new Set();
             
             function loadComponent(name, containerId) {
                 console.log('Загрузка:', name);
-                
-                // Загружаем HTML
-                fetch('/component/' + name + '/html')
-                    .then(function(res) { return res.text(); })
-                    .then(function(html) {
+
+                return Promise.all([
+                    fetch('/component/' + name + '/html').then(function(res) { return res.text(); }),
+                    fetch('/component/' + name + '/css').then(function(res) { return res.text(); }),
+                    import('/component/' + name + '/js')
+                ])
+                    .then(function(results) {
+                        var html = results[0];
+                        var css = results[1];
+                        var module = results[2];
+
+                        if (!loadedStyles.has(name)) {
+                            loadedStyles.add(name);
+                            var style = document.createElement('style');
+                            style.setAttribute('data-component-style', name);
+                            style.textContent = css;
+                            document.head.appendChild(style);
+                        }
+
                         document.getElementById(containerId).innerHTML = html;
-                        
-                        // Загружаем CSS
-                        return fetch('/component/' + name + '/css');
-                    })
-                    .then(function(res) { return res.text(); })
-                    .then(function(css) {
-                        var style = document.createElement('style');
-                        style.textContent = css;
-                        document.head.appendChild(style);
-                        
-                        // Загружаем JS
-                        return import('/component/' + name + '/js');
-                    })
-                    .then(function(module) {
+
                         if (module.default) {
                             var instance = new module.default(containerId);
                             window.app.components[name] = instance;
@@ -59,12 +67,22 @@
                     .then(function() {
                         loadedCount++;
                         console.log(name + ' ✅ загружен');
-                        
+
                         if (loadedCount === components.length) {
+                            document.body.classList.remove('app-loading');
+                            var bootLoader = document.getElementById('boot-loader');
+                            if (bootLoader) {
+                                bootLoader.remove();
+                            }
                             console.log('🎉 Все компоненты загружены!');
                         }
                     })
                     .catch(function(error) {
+                        document.body.classList.remove('app-loading');
+                        var bootLoader = document.getElementById('boot-loader');
+                        if (bootLoader) {
+                            bootLoader.remove();
+                        }
                         console.error('Ошибка загрузки ' + name + ':', error);
                     });
             }

@@ -1,8 +1,31 @@
 .component-history {
+    position: relative;
     background: var(--light-bg);
     border-radius: var(--border-radius);
     padding: 25px;
     animation: fadeIn 0.5s ease;
+}
+
+.history-notification {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #e8fff1;
+    border: 1px solid #abefc6;
+    color: #067647;
+    font-size: 14px;
+    font-weight: 600;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.history-notification.is-visible {
+    opacity: 1;
+    transform: translateY(0);
 }
 
 .history-header {
@@ -40,9 +63,32 @@
 }
 
 .history-list {
-    max-height: 400px;
-    overflow-y: auto;
     margin-bottom: 15px;
+}
+
+.history-accordion {
+    margin-top: 12px;
+}
+
+.history-accordion-content {
+    margin-top: 10px;
+}
+
+.history-toggle-btn {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px dashed rgba(102, 126, 234, 0.35);
+    border-radius: 10px;
+    background: rgba(102, 126, 234, 0.06);
+    color: var(--primary-color);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: var(--transition);
+}
+
+.history-toggle-btn:hover {
+    background: rgba(102, 126, 234, 0.12);
 }
 
 .empty-state {
@@ -95,6 +141,7 @@
 .history-actions {
     display: flex;
     gap: 8px;
+    flex-wrap: wrap;
 }
 
 .btn-small {
@@ -111,6 +158,16 @@
 .btn-small:hover {
     background: var(--secondary-color);
     transform: translateY(-1px);
+}
+
+.btn-delete {
+    background: #eef1f7;
+    color: var(--danger-color);
+}
+
+.btn-delete:hover {
+    background: #ffe5e8;
+    color: #b42318;
 }
 
 .history-footer {

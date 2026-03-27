@@ -3,10 +3,13 @@ import os
 import uuid
 import threading
 import time
+import shutil
+import logging
 from werkzeug.utils import secure_filename
 
 pdf_controller = Blueprint('pdf_controller', __name__)
 jobs = {}
+logger = logging.getLogger(__name__)
 
 @pdf_controller.route('/')
 def index():
@@ -63,28 +66,108 @@ def upload_file():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+def _find_tesseract_cmd():
+    """Возвращает путь к Tesseract из PATH или типовых каталогов Windows."""
+    candidates = []
+
+    if os.name == 'nt':
+        candidates.extend([
+            r'C:\Program Files\Tesseract-OCR\tesseract.exe',
+            os.path.expandvars(r'%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe'),
+            r'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe',
+        ])
+
+    path_cmd = shutil.which('tesseract')
+    if path_cmd:
+        candidates.append(path_cmd)
+
+    for candidate in candidates:
+        if candidate and os.path.exists(candidate):
+            return candidate
+    return None
+
+
+def _get_ocr_diagnostics():
+    diagnostics = {
+        'tesseract_cmd': None,
+        'tessdata_prefix': None,
+        'available_languages': [],
+        'error': None,
+    }
+
+    try:
+        import pytesseract
+
+        tesseract_cmd = _find_tesseract_cmd()
+        diagnostics['tesseract_cmd'] = tesseract_cmd
+
+        if not tesseract_cmd:
+            diagnostics['error'] = 'Tesseract не найден'
+            return diagnostics
+
+        pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
+        tessdata_dir = os.path.join(os.path.dirname(tesseract_cmd), 'tessdata')
+        if os.path.isdir(tessdata_dir):
+            os.environ['TESSDATA_PREFIX'] = tessdata_dir
+
+        diagnostics['tessdata_prefix'] = os.environ.get('TESSDATA_PREFIX')
+        diagnostics['available_languages'] = sorted(pytesseract.get_languages(config=''))
+    except Exception as e:
+        diagnostics['error'] = str(e)
+
+    return diagnostics
+
 def _ocr_page_image(image, lang='deu+eng'):
     """Распознаёт текст с изображения страницы через Tesseract OCR."""
     try:
         import pytesseract
-        # Windows: часто Tesseract в Program Files
-        if os.name == 'nt':
-            default_path = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
-            if os.path.exists(default_path):
-                pytesseract.pytesseract.tesseract_cmd = default_path
-        return pytesseract.image_to_string(image, lang=lang).strip()
+        from PIL import ImageOps
+
+        tesseract_cmd = _find_tesseract_cmd()
+        if not tesseract_cmd:
+            return None, 'missing_tesseract'
+
+        pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
+        tessdata_dir = os.path.join(os.path.dirname(tesseract_cmd), 'tessdata')
+        if os.path.isdir(tessdata_dir):
+            os.environ['TESSDATA_PREFIX'] = tessdata_dir
+
+        available_languages = set(pytesseract.get_languages(config=''))
+        processed_image = ImageOps.grayscale(image)
+        processed_image = ImageOps.autocontrast(processed_image)
+        processed_image = processed_image.point(lambda pixel: 255 if pixel > 180 else 0, mode='1')
+        ocr_config = '--psm 6'
+
+        if 'deu' in lang and 'deu' not in available_languages:
+            try:
+                return pytesseract.image_to_string(processed_image, lang='eng', config=ocr_config).strip(), 'fallback_eng'
+            except Exception as fallback_error:
+                return None, f"missing_language: {fallback_error}"
+
+        return pytesseract.image_to_string(processed_image, lang=lang, config=ocr_config).strip(), 'ok'
+    except pytesseract.TesseractError as e:
+        err_msg = str(e).lower()
+        logger.warning("Tesseract OCR error: %s", e)
+        if any(token in err_msg for token in ['tesseract is not installed', 'not found', 'no such file']):
+            return None, 'missing_tesseract'
+        if 'deu' in lang and ('language' in err_msg or 'lang' in err_msg or 'deu' in err_msg):
+            try:
+                return pytesseract.image_to_string(processed_image, lang='eng', config=ocr_config).strip(), 'fallback_eng'
+            except Exception as fallback_error:
+                return None, f"missing_language: {fallback_error}"
+        return None, f"ocr_error: {e}"
     except Exception as e:
         err_msg = str(e).lower()
-        # Tesseract не установлен
-        if 'tesseract' in err_msg and 'not found' in err_msg:
-            return None
+        logger.warning("Unexpected OCR error: %s", e)
+        if any(token in err_msg for token in ['tesseract is not installed', 'not found', 'no such file']):
+            return None, 'missing_tesseract'
         # Нет языковых данных (deu) — пробуем только eng
         if 'deu' in lang and ('language' in err_msg or 'lang' in err_msg or 'deu' in err_msg):
             try:
-                return pytesseract.image_to_string(image, lang='eng').strip()
-            except Exception:
-                return None
-        return None
+                return pytesseract.image_to_string(image, lang='eng').strip(), 'fallback_eng'
+            except Exception as fallback_error:
+                return None, f"missing_language: {fallback_error}"
+        return None, f"ocr_error: {e}"
 
 
 def extract_text_simple(file_path):
@@ -112,20 +195,36 @@ def extract_text_simple(file_path):
                     # Страница без текста — пробуем OCR
                     text_content += f"\n--- Страница {page_num} ---\n"
                     ocr_text = None
+                    ocr_status = None
                     try:
                         fitz_page = pdf_doc[page_num - 1]
-                        mat = fitz.Matrix(2, 2)
+                        mat = fitz.Matrix(3, 3)
                         pix = fitz_page.get_pixmap(matrix=mat, alpha=False)
                         img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                        ocr_text = _ocr_page_image(img)
-                    except Exception:
-                        pass
+                        ocr_text, ocr_status = _ocr_page_image(img)
+                    except Exception as e:
+                        ocr_status = f"page_render_error: {e}"
                     
-                    if ocr_text:
+                    if ocr_text and ocr_text.strip():
                         text_content += ocr_text + "\n"
                         pages_with_text += 1
                     else:
-                        text_content += "[OCR недоступен. Установите Tesseract: https://github.com/UB-Mannheim/tesseract/wiki. Для немецкого — языковой пакет deu.]\n"
+                        if ocr_status == 'missing_language':
+                            text_content += "[OCR найден, но отсутствует языковой пакет 'deu'. Установите German language data для Tesseract или переключите OCR на английский.]\n"
+                        elif ocr_status == 'missing_tesseract':
+                            text_content += "[OCR недоступен. Tesseract не найден в PATH и типовых папках установки. Добавьте tesseract.exe в PATH или укажите путь вручную. Для немецкого языка нужен пакет deu.]\n"
+                        elif ocr_status == 'fallback_eng':
+                            text_content += "[OCR переключился на английский, но на странице не найден распознаваемый текст. Если документ на немецком, установите пакет deu для новой версии Tesseract.]\n"
+                        elif ocr_status == 'ok':
+                            text_content += "[OCR отработал без ошибки, но не смог извлечь текст с этой страницы. Проверьте качество скана или язык распознавания.]\n"
+                        elif ocr_status and ocr_status.startswith('missing_language:'):
+                            text_content += f"[OCR: отсутствует языковой пакет 'deu' или не сработал fallback на 'eng'. Детали: {ocr_status}]\n"
+                        elif ocr_status and ocr_status.startswith('page_render_error:'):
+                            text_content += f"[Ошибка подготовки страницы для OCR: {ocr_status}]\n"
+                        elif ocr_status and ocr_status.startswith('ocr_error:'):
+                            text_content += f"[OCR ошибка Tesseract: {ocr_status}]\n"
+                        else:
+                            text_content += "[OCR не смог распознать страницу. Проверьте установку Tesseract и наличие языкового пакета deu.]\n"
                 
                 progress = 10 + int((page_num / total_pages) * 80)
                 current_job = get_current_job_from_path(file_path)
@@ -162,6 +261,7 @@ def process_pdf(app, job_id):
             
             job['progress'] = 10
             job['message'] = 'Извлекаем текст из PDF...'
+            job['ocr_diagnostics'] = _get_ocr_diagnostics()
             
             text_content, total_pages, pages_with_text = extract_text_simple(file_path)
             
@@ -253,6 +353,8 @@ def get_status(job_id):
         response['total_pages'] = job.get('total_pages', 0)
     if 'current_page' in job:
         response['current_page'] = job.get('current_page', 0)
+    if 'ocr_diagnostics' in job:
+        response['ocr_diagnostics'] = job.get('ocr_diagnostics', {})
     
     if job['status'] == 'completed':
         response['files'] = job.get('files', [])

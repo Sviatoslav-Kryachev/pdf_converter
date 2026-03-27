@@ -54,6 +54,20 @@
             }
         }
     }
+
+    resetFormState() {
+        if (this.form) {
+            this.form.reset();
+        }
+
+        if (this.fileInput) {
+            this.fileInput.value = '';
+        }
+
+        if (this.fileNameDisplay) {
+            this.fileNameDisplay.textContent = 'Файл не выбран';
+        }
+    }
     
     async handleSubmit(event) {
         event.preventDefault();
@@ -99,6 +113,8 @@
             } else {
                 console.error('ProgressTracker не найден');
             }
+
+            this.resetFormState();
             
         } catch (error) {
             console.error('Upload error:', error);

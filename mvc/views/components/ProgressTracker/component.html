@@ -54,6 +54,26 @@
             <span class="detail-value" id="processingTime">-</span>
         </div>
     </div>
+
+    <div class="ocr-diagnostics" id="ocrDiagnostics" style="display: none;">
+        <div class="ocr-diagnostics__title">OCR диагностика</div>
+        <div class="ocr-diagnostics__item">
+            <span class="detail-label">Tesseract:</span>
+            <span class="detail-value" id="ocrTesseractCmd">-</span>
+        </div>
+        <div class="ocr-diagnostics__item">
+            <span class="detail-label">TESSDATA_PREFIX:</span>
+            <span class="detail-value" id="ocrTessdataPrefix">-</span>
+        </div>
+        <div class="ocr-diagnostics__item">
+            <span class="detail-label">Языки:</span>
+            <span class="detail-value" id="ocrLanguages">-</span>
+        </div>
+        <div class="ocr-diagnostics__item" id="ocrDiagnosticsErrorRow" style="display: none;">
+            <span class="detail-label">Ошибка:</span>
+            <span class="detail-value detail-value--error" id="ocrDiagnosticsError">-</span>
+        </div>
+    </div>
     
     <div class="spinner-container" id="spinnerContainer">
         <div class="spinner"></div>

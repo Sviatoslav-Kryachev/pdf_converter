@@ -6,7 +6,7 @@ app = Flask(__name__,
             static_folder='static',
             template_folder='mvc/views/templates')
 app.config['SECRET_KEY'] = 'your-secret-key-change-this'
-app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB max file size
+app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # 100MB max file size
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['OUTPUT_FOLDER'] = 'outputs'
 
